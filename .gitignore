@@ -43,3 +43,5 @@ docker-compose-before-*.yml
 *.backup
 *.backup*
 *.bak
+
+/ss

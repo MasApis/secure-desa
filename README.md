@@ -63,3 +63,9 @@ The Laravel framework is open-sourced software licensed under the [MIT license](
 This app is deployed on Altare as a Docker App because its GitHub App Hosting
 runtimes do not include PHP. See [ALTARE-DEPLOY.md](ALTARE-DEPLOY.md) for the
 image publishing workflow and required app/database configuration.
+
+## Deployment context
+
+Production runs on a vpsmurah.co.id VPS with Docker Compose, Caddy TLS, and the
+domain `securedesa.my.id`. See [SESSION-CONTEXT.md](SESSION-CONTEXT.md) for the
+infrastructure, deployment steps, and known pitfalls.

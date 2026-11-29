@@ -108,7 +108,11 @@ fi
 
 # ---------------------------------------------------------------- firewall
 if command -v ufw >/dev/null 2>&1 && $SUDO -n ufw status 2>/dev/null | grep -q "Status: active"; then
-    $SUDO -n ufw allow 22/tcp
+    SSH_PORT="$(echo "${SSH_CONNECTION:-}" | awk '{print $4}')"
+    [ -n "$SSH_PORT" ] || SSH_PORT=22
+    $SUDO -n ufw allow "$SSH_PORT/tcp"
+    $SUDO -n ufw allow 80/tcp
+    $SUDO -n ufw allow 443/tcp
     $SUDO -n ufw allow 8080/tcp
 fi
 
