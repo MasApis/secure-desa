@@ -2,3 +2,7 @@
 	reverse_proxy nginx:80
 	encode gzip
 }
+
+www.{$APP_DOMAIN} {
+	redir https://{$APP_DOMAIN}{uri} permanent
+}
