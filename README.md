@@ -57,3 +57,9 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+## Deploying on Altare
+
+This app is deployed on Altare as a Docker App because its GitHub App Hosting
+runtimes do not include PHP. See [ALTARE-DEPLOY.md](ALTARE-DEPLOY.md) for the
+image publishing workflow and required app/database configuration.

@@ -12,6 +12,8 @@ storage/logs/*
 storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
+storage/app/*
+public/storage
 
 database/*.sqlite
 
@@ -21,3 +23,7 @@ docker-compose.override.yml
 
 tests
 .phpunit.result.cache
+*.ps1
+code1.png
+k8s
+evidence
