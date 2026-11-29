@@ -32,6 +32,16 @@ if ! command -v docker >/dev/null 2>&1; then
     $SUDO systemctl enable --now docker
 fi
 
+# Compiling the PHP extensions needs more than 1 GB; give small VPSes swap.
+if [ "$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo)" -lt 2048 ] && [ -z "$(swapon --show)" ]; then
+    echo "Adding 2G swap for the build..."
+    $SUDO fallocate -l 2G /swapfile
+    $SUDO chmod 600 /swapfile
+    $SUDO mkswap /swapfile >/dev/null
+    $SUDO swapon /swapfile
+    grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' | $SUDO tee -a /etc/fstab >/dev/null
+fi
+
 # ---------------------------------------------------------------- environment
 if [ ! -f .env ]; then
     echo "Generating .env with fresh secrets..."
