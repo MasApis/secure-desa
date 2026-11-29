@@ -38,6 +38,45 @@ services:
 
 
   # ==========================================================
+  # CADDY (HTTPS termination, automatic Let's Encrypt)
+  # ==========================================================
+  caddy:
+
+    image: caddy:2-alpine
+
+    profiles: ["https"]
+
+    container_name: secure-desa-caddy
+    mem_limit: 128m
+    cpus: 0.50
+    pids_limit: 100
+
+    ports:
+      -  "${BIND_ADDR:-127.0.0.1}:80:80"
+      -  "${BIND_ADDR:-127.0.0.1}:443:443"
+
+    environment:
+      APP_DOMAIN: "${APP_DOMAIN:-localhost}"
+
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+    depends_on:
+      - nginx
+
+    networks:
+      - edge
+
+    security_opt:
+      - no-new-privileges:true
+
+    restart: unless-stopped
+
+
+
+  # ==========================================================
   # LARAVEL / PHP-FPM
   # ==========================================================
   app:
@@ -112,6 +151,9 @@ services:
       LOG_CHANNEL: stderr
 
       LOG_LEVEL: warning
+
+
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
 
 
 
@@ -282,6 +324,16 @@ volumes:
   mysql_data:
 
     name: secure-desa-mysql-data
+
+
+  caddy_data:
+
+    name: secure-desa-caddy-data
+
+
+  caddy_config:
+
+    name: secure-desa-caddy-config
 
 
 

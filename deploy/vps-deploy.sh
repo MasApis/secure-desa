@@ -80,8 +80,12 @@ set -a
 . ./.env
 set +a
 
+# Enable Caddy's HTTPS profile only when a domain is configured.
+PROFILE=""
+[ -n "${APP_DOMAIN:-}" ] && PROFILE="--profile https"
+
 # ---------------------------------------------------------------- build & start
-dc up -d --build
+dc $PROFILE up -d --build
 
 echo "Waiting for MySQL..."
 migrated=""
