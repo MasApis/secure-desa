@@ -1,0 +1,138 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: secure-desa
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: secure-desa-app
+  namespace: secure-desa
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: secure-desa-read-pods
+  namespace: secure-desa
+rules:
+- apiGroups: [""]
+  resources: ["pods"]
+  verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: secure-desa-read-pods-binding
+  namespace: secure-desa
+subjects:
+- kind: ServiceAccount
+  name: secure-desa-app
+  namespace: secure-desa
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: secure-desa-read-pods
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: secure-desa-web
+  namespace: secure-desa
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: secure-desa-web
+  template:
+    metadata:
+      labels:
+        app: secure-desa-web
+    spec:
+      serviceAccountName: secure-desa-app
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: web
+        image: busybox:1.36.1
+        imagePullPolicy: IfNotPresent
+        command: ["sh", "-c", "mkdir -p /www && echo 'Secure Desa Kubernetes lab' > /www/index.html && httpd -f -p 8080 -h /www"]
+        ports:
+        - name: http
+          containerPort: 8080
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests:
+            cpu: 50m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 64Mi
+        volumeMounts:
+        - name: web-content
+          mountPath: /www
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: web-content
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: secure-desa-web
+  namespace: secure-desa
+spec:
+  type: ClusterIP
+  selector:
+    app: secure-desa-web
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: secure-desa-default-deny-ingress
+  namespace: secure-desa
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: secure-desa-allow-client
+  namespace: secure-desa
+spec:
+  podSelector:
+    matchLabels:
+      app: secure-desa-web
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          access-secure-desa: allowed
+    ports:
+    - protocol: TCP
+      port: 8080

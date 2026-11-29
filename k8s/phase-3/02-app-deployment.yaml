@@ -1,0 +1,68 @@
+﻿apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: secure-desa-app
+  namespace: secure-desa
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: secure-desa-app
+  template:
+    metadata:
+      labels:
+        app: secure-desa-app
+    spec:
+      serviceAccountName: secure-desa-app
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: secure-desa-laravel-app:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 9000
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          env:
+            - name: DB_HOST
+              value: secure-desa-db
+            - name: DB_PORT
+              value: "3306"
+            - name: DB_DATABASE
+              value: secure_desa
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: secure-desa-db-credentials
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: secure-desa-db-credentials
+                  key: password
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: storage
+              mountPath: /var/www/html/storage
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: storage
+          emptyDir: {}

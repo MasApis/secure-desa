@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Exclude third-party vendor dependencies"
+paths = [
+  '''(^|/)vendor/'''
+]

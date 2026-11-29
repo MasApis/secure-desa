@@ -1,0 +1,311 @@
+services:
+
+  # ==========================================================
+  # NGINX
+  # ==========================================================
+  nginx:
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile
+
+    container_name: secure-desa-nginx
+    mem_limit: 128m
+    cpus: 0.50
+    pids_limit: 100
+    ports:
+      -  "127.0.0.1:8080:80"
+
+    depends_on:
+      app:
+        condition: service_healthy
+
+    # Immutable container
+    read_only: true
+
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+
+    security_opt:
+      - no-new-privileges:true
+
+    networks:
+      - edge
+
+    restart: unless-stopped
+
+
+
+  # ==========================================================
+  # LARAVEL / PHP-FPM
+  # ==========================================================
+  app:
+
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+
+
+    container_name: secure-desa-app
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 150
+
+    # Security hardening
+    read_only: true
+
+
+    tmpfs:
+      - /tmp
+      - /home/www-data/.config
+
+    security_opt:
+      - no-new-privileges:true
+
+
+    cap_drop:
+      - ALL
+
+
+
+    expose:
+      - "9000"
+
+
+
+    environment:
+
+      APP_NAME: "Secure Desa"
+
+      APP_ENV: production
+
+      APP_DEBUG: "false"
+
+      APP_URL: "http://127.0.0.1:8080"
+
+
+      APP_KEY: ${APP_KEY}
+
+
+      DB_CONNECTION: mysql
+
+      DB_HOST: db
+
+      DB_PORT: 3306
+
+      DB_DATABASE: secure_desa
+
+      DB_USERNAME: secure_desa_app
+
+      DB_PASSWORD: ${DB_PASSWORD}
+
+
+      SESSION_DRIVER: file
+
+      SESSION_LIFETIME: 120
+
+
+      CACHE_STORE: file
+
+
+      LOG_CHANNEL: stderr
+
+      LOG_LEVEL: warning
+
+
+
+    volumes:
+
+      # Laravel writable directories
+
+      - storage_data:/var/www/html/storage
+
+      - bootstrap_cache:/var/www/html/bootstrap/cache
+
+
+      # menggantikan storage:link
+      - public_storage:/var/www/html/public/storage
+
+
+
+    depends_on:
+
+      db:
+
+        condition: service_healthy
+
+
+
+    networks:
+
+      edge:
+
+        aliases:
+
+          - app
+
+
+      backend:
+
+        aliases:
+
+          - app
+
+
+
+    healthcheck:
+
+      test:
+
+        [
+          "CMD-SHELL",
+          "php-fpm -t"
+        ]
+
+      interval: 30s
+
+      timeout: 5s
+
+      retries: 3
+
+      start_period: 20s
+
+
+
+    restart: unless-stopped
+
+
+
+
+
+  # ==========================================================
+  # MYSQL DATABASE
+  # ==========================================================
+  db:
+
+    image: mysql:8.4
+
+
+    container_name: secure-desa-db
+    mem_limit: 1g
+    cpus: 1.5
+    pids_limit: 150
+
+
+    environment:
+
+      MYSQL_DATABASE: secure_desa
+
+      MYSQL_USER: secure_desa_app
+
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+
+
+
+    security_opt:
+
+      - no-new-privileges:true
+
+
+
+    volumes:
+
+      - mysql_data:/var/lib/mysql
+
+
+
+    networks:
+
+      backend:
+
+        aliases:
+
+          - db
+
+          - secure-desa-db
+
+
+
+    healthcheck:
+
+      test:
+
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD}"
+        ]
+
+      interval: 10s
+
+      timeout: 5s
+
+      retries: 10
+
+      start_period: 30s
+
+
+
+    restart: unless-stopped
+
+
+
+
+
+# ==========================================================
+# VOLUMES
+# ==========================================================
+
+volumes:
+
+
+  storage_data:
+
+    name: secure-desa-storage
+
+
+
+  bootstrap_cache:
+
+    name: secure-desa-bootstrap-cache
+
+
+
+  public_storage:
+
+    name: secure-desa-public-storage
+
+
+
+  mysql_data:
+
+    name: secure-desa-mysql-data
+
+
+
+
+
+# ==========================================================
+# NETWORKS
+# ==========================================================
+
+networks:
+
+
+  edge:
+
+    name: secure-desa-edge
+
+    driver: bridge
+
+
+
+  backend:
+
+    name: secure-desa-backend
+
+    driver: bridge
+
+    internal: true
