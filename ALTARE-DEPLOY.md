@@ -28,8 +28,7 @@ the GHCR package public in GitHub package settings.
    variable. The container writes it to a temporary file and enables TLS for
    PDO MySQL.
 6. Add the app variables below, then create the Docker app.
-7. Connect the MySQL database to the app. This supplies `MYSQL_HOST`,
-   `MYSQL_PORT`, `MYSQL_DATABASE`, `MYSQL_USER`, and `MYSQL_PASSWORD` and
+7. Connect the MySQL database to the app. Altare supplies `MYSQL_URL` and
    restarts the container so it can migrate the database and create the
    initial administrator.
 

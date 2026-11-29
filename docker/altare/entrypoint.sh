@@ -5,7 +5,7 @@ cd /var/www/html
 
 : "${APP_KEY:?Set APP_KEY in the Altare app environment}"
 
-if [ -z "${MYSQL_HOST:-}" ] && [ -z "${DB_HOST:-}" ]; then
+if [ -z "${MYSQL_HOST:-}" ] && [ -z "${DB_HOST:-}" ] && [ -z "${MYSQL_URL:-}" ] && [ -z "${DB_URL:-}" ]; then
     echo "Altare MySQL is not connected yet; migrations and admin setup are skipped." >&2
     exec "$@"
 fi
