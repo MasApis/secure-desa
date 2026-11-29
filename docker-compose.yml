@@ -13,7 +13,7 @@ services:
     cpus: 0.50
     pids_limit: 100
     ports:
-      -  "127.0.0.1:8080:80"
+      -  "${BIND_ADDR:-127.0.0.1}:8080:80"
 
     depends_on:
       app:
@@ -82,7 +82,7 @@ services:
 
       APP_DEBUG: "false"
 
-      APP_URL: "http://127.0.0.1:8080"
+      APP_URL: ${APP_URL:-http://127.0.0.1:8080}
 
 
       APP_KEY: ${APP_KEY}
