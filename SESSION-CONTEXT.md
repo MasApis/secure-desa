@@ -108,22 +108,46 @@ Sertifikat Let's Encrypt disimpan di volume `secure-desa-caddy-data`, diperpanja
 5. **`www` TLS error** → Caddy belum punya sertifikat untuk www. Sudah ditambah blok `www`.
 6. **Cookie login hilang** → `SESSION_SECURE_COOKIE=true` berarti cookie hanya dikirim via HTTPS. Jangan login lewat `http://IP:8080`.
 
-## 8. Status database
+## 8. Status database & data lama
 
 - Skema: 4 migration (`users`, `cache`, `jobs`, `secure_desa`).
-- Isi saat ini: **kosong**, hanya 1 user administrator (dibuat bootstrap).
-- `/home/masapis/Downloads/securedesa` adalah **clone repo lama** (commit `8ab0134`) — tidak berisi database, dump, atau file upload. Tidak ada data lama yang bisa diimpor dari sana.
-- Upload dokumen tersimpan di disk `local` → `storage/app/private`, di volume `secure-desa-storage`. Dump DB saja tidak cukup jika tabel `uploads` berisi data; file fisik harus disalin juga.
+- Sumber data lama: `secure_desa_backup.sql` di root project (UTF-16LE, git-ignored). Isi: 3 users (admin/operator/warga), 1 warga, 3 uploads, 306 audit_logs, 3 migrations.
+- File import yang dipakai: `ss/import-legacy.sql` (UTF-8, data-only, kolom eksplisit, git-ignored karena berisi PII). **Jangan import dump mentah**: urutan kolom `users` dump berbeda dari skema sekarang, dan dump tidak punya foreign key.
+- Sudah dites di DB lokal Docker: 3 users / 1 warga / 3 uploads / 306 audit_logs, tanpa orphan, `/login` 200.
+- Di VPS: **belum diimpor** per 2026-11-30.
+- File fisik upload (2× ktp.png 1,3 MB + 1× jpg 541 KB) **tidak ditemukan** di mesin ini → tombol download akan 404 sampai file disalin ke `storage/app/private/warga/2/` di volume `secure-desa-storage`.
+- `/home/masapis/Downloads/securedesa` adalah clone repo lama (commit `8ab0134`) tanpa DB/upload; tidak ada yang bisa diambil dari sana.
 
-## 9. Yang belum selesai
+## 9. Import data lama ke VPS
 
-- [ ] Ganti password admin (pernah terekspos di chat sesi ini).
-- [ ] Commit perubahan yang masih di working tree: `.gitignore` dan fix ufw di `deploy/vps-deploy.sh` (deteksi port SSH dari `$SSH_CONNECTION`, buka 80/443).
+Import akan **menghapus** semua user/data yang ada sekarang, termasuk admin bootstrap.
+
+```bash
+# dari mesin lokal
+scp -P 20143 ss/import-legacy.sql root@103.119.237.122:~/
+
+# di VPS
+cd ~/secure-desa
+docker compose exec -T db sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" secure_desa' < ~/import-legacy.sql
+docker compose exec -T db sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" secure_desa -e "SELECT COUNT(*) FROM users; SELECT COUNT(*) FROM warga; SELECT COUNT(*) FROM uploads; SELECT COUNT(*) FROM audit_logs;"'
+
+# reset password admin (password lama tidak diketahui)
+docker compose exec app php artisan tinker --execute='$u=App\Models\User::where("username","admin")->firstOrFail(); $u->password="GANTI_INI"; $u->save(); echo "ok\n";'
+```
+
+Verifikasi terakhir: login di https://securedesa.my.id/login dengan user `admin`.
+
+## 10. Yang belum selesai
+
+- [ ] Import data lama ke VPS (bagian 9).
+- [ ] Salin file upload lama (lihat bagian 8) atau hapus 3 baris `uploads` bila file memang hilang.
+- [ ] Ganti password admin (password lama terekspos di chat; password baru juga jangan ditulis di repo).
+- [ ] Commit perubahan yang masih di working tree: `SESSION-CONTEXT.md`, `README.md`, `.gitignore`, fix ufw di `deploy/vps-deploy.sh`.
 - [ ] Opsional: batasi log Docker (`/etc/docker/daemon.json`, `max-size 10m`, `max-file 3`).
 - [ ] Opsional: hapus port forwarding `30015 → 8080` di panel provider (sudah tidak dipakai).
 - [ ] Opsional: backup MySQL berkala (`mysqldump` harian + simpan di luar VPS).
 
-## 10. Development lokal
+## 11. Development lokal
 
 - `.env` lokal memakai `DB_CONNECTION=sqlite` dan compose lokal `127.0.0.1:8080`.
 - `bash deploy/vps-deploy.sh` juga aman dijalankan lokal (idempotent), tapi mengubah `APP_URL` di `.env` lokal.
