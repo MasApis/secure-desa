@@ -33,8 +33,10 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])
         ->name('login');
 
-    // Proses Login
+    // Throttle per IP: rate limiter di controller di-key per username, sehingga
+    // 30 username berbeda dari satu IP tidak pernah kena batas (password spraying).
     Route::post('/login', [AuthController::class, 'login'])
+        ->middleware('throttle:20,1')
         ->name('login.process');
 });
 

@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -12,7 +13,16 @@ return Application::configure(basePath: dirname(__DIR__))
     )
   
 ->withMiddleware(function (Middleware $middleware): void {
-    $middleware->trustProxies(at: '*');
+    // Hanya proxy internal yang dipercaya (Caddy di jaringan Docker 172.16/12).
+    // '*' membuat X-Forwarded-For dari klien langsung dipakai sebagai IP audit
+    // dan melewati rate limit.
+    $middleware->trustProxies(
+        at: array_map('trim', explode(',', (string) env(
+            'TRUSTED_PROXIES',
+            '172.16.0.0/12,10.0.0.0/8'
+        ))),
+        headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO
+    );
 
     $middleware->alias([
         'role' => \App\Http\Middleware\RoleMiddleware::class,

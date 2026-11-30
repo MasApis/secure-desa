@@ -6,11 +6,21 @@ use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
+    /**
+     * Dummy hash bcrypt cost 12 (sama dengan produksi). Hash::check terhadap
+     * nilai ini menjaga waktu respons saat username tidak ditemukan.
+     * Jangan diganti dengan Hash::make() per request: itu menambah ~300 ms
+     * dan justru membalik selisih waktunya.
+     */
+    private const DUMMY_HASH = '$2y$12$8gKlnpphO86yoPb21R5wrulbCGcI1.hTONDCVJLpSaJjIk9Ok521C';
+
     /**
      * Menampilkan halaman login.
      */
@@ -71,16 +81,20 @@ class AuthController extends Controller
         if (RateLimiter::tooManyAttempts($key, 5)) {
             $seconds = RateLimiter::availableIn($key);
 
-            AuditLog::create([
-                'user_id' => null,
-                'action' => 'LOGIN_BLOCKED',
-                'module' => 'AUTH',
-                'description' =>
-                    "Login diblokir sementara untuk username: {$username}. " .
-                    "Sisa waktu={$seconds} detik.",
-                'ip_address' => $request->ip(),
-                'user_agent' => $request->userAgent(),
-            ]);
+            // Satu baris LOGIN_BLOCKED per jendela throttle; tanpa guard ini
+            // guest bisa membanjiri audit_logs (25 request -> 21 baris).
+            if (Cache::add('login-block-log:'.$key, 1, $seconds)) {
+                AuditLog::create([
+                    'user_id' => null,
+                    'action' => 'LOGIN_BLOCKED',
+                    'module' => 'AUTH',
+                    'description' =>
+                        "Login diblokir sementara untuk username: {$username}. " .
+                        "Sisa waktu={$seconds} detik.",
+                    'ip_address' => $request->ip(),
+                    'user_agent' => $request->userAgent(),
+                ]);
+            }
 
             return back()
                 ->withInput($request->only('username'))
@@ -103,15 +117,18 @@ class AuthController extends Controller
         |--------------------------------------------------------------------------
         | 5. Username tidak ditemukan / password salah
         |--------------------------------------------------------------------------
+        |
+        | Hash::check selalu dijalankan, termasuk saat user tidak ada, memakai
+        | dummy hash. Tanpa ini selisih waktu ~300 ms membocorkan username valid.
+        |
         */
 
-        if (
-            !$user ||
-            !password_verify(
-                $credentials['password'],
-                $user->password
-            )
-        ) {
+        $passwordOk = Hash::check(
+            $credentials['password'],
+            $user?->password ?? self::DUMMY_HASH
+        );
+
+        if (!$user || !$passwordOk) {
             /*
             |--------------------------------------------------------------------------
             | Tambahkan counter Rate Limiter
@@ -137,19 +154,22 @@ class AuthController extends Controller
             if (RateLimiter::tooManyAttempts($key, 5)) {
                 $seconds = RateLimiter::availableIn($key);
 
-                AuditLog::create([
-                    'user_id' => $user?->id,
-                    'action' => 'LOGIN_BLOCKED',
-                    'module' => 'AUTH',
-                    'description' =>
-                        "Login diblokir karena terlalu banyak percobaan. " .
-                        "Username={$username} | " .
-                        "Attempts={$attempts} | " .
-                        "Sisa waktu={$seconds} detik.",
-                    'ip_address' => $request->ip(),
-                    'user_agent' => $request->userAgent(),
-                ]);
-
+                // Satu baris LOGIN_BLOCKED per jendela throttle; tanpa guard ini
+                // guest bisa membanjiri audit_logs (25 request -> 21 baris).
+                if (Cache::add('login-block-log:'.$key, 1, $seconds)) {
+                    AuditLog::create([
+                        'user_id' => $user?->id,
+                        'action' => 'LOGIN_BLOCKED',
+                        'module' => 'AUTH',
+                        'description' =>
+                            "Login diblokir karena terlalu banyak percobaan. " .
+                            "Username={$username} | " .
+                            "Attempts={$attempts} | " .
+                            "Sisa waktu={$seconds} detik.",
+                        'ip_address' => $request->ip(),
+                        'user_agent' => $request->userAgent(),
+                    ]);
+                }
                 return back()
                     ->withInput($request->only('username'))
                     ->withErrors([
