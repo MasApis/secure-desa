@@ -538,7 +538,7 @@
                                                 <form
                                                     action="{{ route('warga.upload.destroy', $upload) }}"
                                                     method="POST"
-                                                    onsubmit="return confirm('Apakah Anda yakin ingin menghapus dokumen ini?');"
+                                                    data-confirm="Apakah Anda yakin ingin menghapus dokumen ini?"
                                                 >
 
                                                     @csrf

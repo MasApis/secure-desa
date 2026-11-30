@@ -277,7 +277,7 @@
                                                 <form
                                                     method="POST"
                                                     action="{{ route('warga.destroy', $warga) }}"
-                                                    onsubmit="return confirm('Apakah Anda yakin ingin menghapus data warga ini?');"
+                                                    data-confirm="Apakah Anda yakin ingin menghapus data warga ini?"
                                                 >
                                                     @csrf
                                                     @method('DELETE')
