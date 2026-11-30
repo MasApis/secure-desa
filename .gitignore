@@ -27,8 +27,9 @@ Thumbs.db
 *.sql
 *.sql.gz
 
-# Security assessment evidence
+# Security assessment evidence (arsip yang diserahkan, bukan di-commit)
 /evidence/
+/dist/
 
 # Local environment files
 .env.*
